@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 
 data class DogBreedsUiState(
     val breeds: List<DogBreedDto> = emptyList(),
+    val filteredBreeds: List<DogBreedDto> = emptyList(),
+    val searchQuery: String = "",
     val favorites: List<FavoriteBreedEntity> = emptyList(),
     val favoriteIds: Set<Int> = emptySet(),
     val galleryBreedId: Int? = null,
@@ -64,6 +66,26 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun updateSearchQuery(query: String) {
+        val currentState = _uiState.value
+
+        _uiState.value = currentState.copy(
+            searchQuery = query,
+            filteredBreeds = filterBreeds(currentState.breeds, query)
+        )
+    }
+
+    private fun filterBreeds(
+        breeds: List<DogBreedDto>,
+        query: String
+    ): List<DogBreedDto> {
+        if (query.isBlank()) return breeds
+
+        return breeds.filter { breed ->
+            breed.name.contains(query.trim(), ignoreCase = true)
+        }
+    }
+
     fun loadBreeds() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
@@ -80,8 +102,10 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
             }
 
             if (cachedBreeds.isNotEmpty()) {
+                val query = _uiState.value.searchQuery
                 _uiState.value = _uiState.value.copy(
-                    breeds = cachedBreeds
+                    breeds = cachedBreeds,
+                    filteredBreeds = filterBreeds(cachedBreeds, query)
                 )
             }
 
@@ -93,11 +117,12 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (_: Exception) {
-                    // Показываем данные API, даже если локальный кэш не обновился.
                 }
 
+                val query = _uiState.value.searchQuery
                 _uiState.value = _uiState.value.copy(
                     breeds = freshBreeds,
+                    filteredBreeds = filterBreeds(freshBreeds, query),
                     isLoading = false,
                     error = null
                 )

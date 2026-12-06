@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -28,13 +30,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +48,6 @@ import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
 import com.example.dogbreedsgallery.viewmodel.DogBreedsViewModel
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.LaunchedEffect
 
 private object BreedListRoute
 private object FavoritesRoute
@@ -134,11 +131,7 @@ private fun DogBreedsScreen(
     onFavoritesClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-
-    val filteredBreeds = uiState.breeds.filter { breed ->
-        breed.name.contains(searchQuery, ignoreCase = true)
-    }
+    val filteredBreeds = uiState.filteredBreeds
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -161,8 +154,8 @@ private fun DogBreedsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             TextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
+                value = uiState.searchQuery,
+                onValueChange = viewModel::updateSearchQuery,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Search by breed name") },
                 singleLine = true
@@ -194,7 +187,7 @@ private fun DogBreedsScreen(
 
                     filteredBreeds.isEmpty() -> {
                         Text(
-                            if (searchQuery.isBlank()) {
+                            if (uiState.searchQuery.isBlank()) {
                                 "Список пород пуст"
                             } else {
                                 "Породы не найдены"
