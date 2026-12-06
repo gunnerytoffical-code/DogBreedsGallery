@@ -5,11 +5,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.DogBreedRepository
+import com.example.dogbreedsgallery.data.DogImageDto
 import com.example.dogbreedsgallery.data.local.BreedCacheRepository
 import com.example.dogbreedsgallery.data.local.DogBreedsDatabase
 import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.data.local.FavoriteBreedRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -18,6 +20,10 @@ data class DogBreedsUiState(
     val breeds: List<DogBreedDto> = emptyList(),
     val favorites: List<FavoriteBreedEntity> = emptyList(),
     val favoriteIds: Set<Int> = emptySet(),
+    val galleryBreedId: Int? = null,
+    val galleryImages: List<DogImageDto> = emptyList(),
+    val isGalleryLoading: Boolean = false,
+    val galleryError: String? = null,
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -25,7 +31,6 @@ data class DogBreedsUiState(
 class DogBreedsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val database = DogBreedsDatabase.getDatabase(application)
-
     private val apiRepository = DogBreedRepository()
 
     private val favoriteRepository = FavoriteBreedRepository(
@@ -40,6 +45,8 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
         DogBreedsUiState(isLoading = true)
     )
     val uiState = _uiState.asStateFlow()
+
+    private var galleryRequest: Job? = null
 
     init {
         observeFavorites()
@@ -105,6 +112,40 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
                         null
                     }
                 )
+            }
+        }
+    }
+
+    fun loadBreedImages(breedId: Int) {
+        galleryRequest?.cancel()
+
+        galleryRequest = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                galleryBreedId = breedId,
+                galleryImages = emptyList(),
+                isGalleryLoading = true,
+                galleryError = null
+            )
+
+            try {
+                val images = apiRepository.getBreedImages(breedId)
+
+                if (_uiState.value.galleryBreedId == breedId) {
+                    _uiState.value = _uiState.value.copy(
+                        galleryImages = images,
+                        isGalleryLoading = false
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                if (_uiState.value.galleryBreedId == breedId) {
+                    _uiState.value = _uiState.value.copy(
+                        isGalleryLoading = false,
+                        galleryError = exception.message
+                            ?: "Не удалось загрузить фотографии"
+                    )
+                }
             }
         }
     }

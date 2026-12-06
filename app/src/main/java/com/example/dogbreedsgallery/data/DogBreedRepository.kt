@@ -6,4 +6,8 @@ class DogBreedRepository(
     suspend fun getBreeds(): List<DogBreedDto> {
         return api.getBreeds()
     }
+
+    suspend fun getBreedImages(breedId: Int): List<DogImageDto> {
+        return api.getBreedImages(breedId = breedId)
+    }
 }
