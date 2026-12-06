@@ -8,13 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -23,22 +24,31 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
 import coil.compose.AsyncImage
 import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
 import com.example.dogbreedsgallery.viewmodel.DogBreedsViewModel
+
+private object BreedListRoute
+private data class BreedDetailRoute(val breed: DogBreedDto)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,15 +57,56 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             DogBreedsGalleryTheme {
-                DogBreedsScreen()
+                DogBreedsApp()
             }
         }
     }
 }
 
+@Composable
+private fun DogBreedsApp() {
+    val backStack: SnapshotStateList<Any> = remember {
+        mutableStateListOf(BreedListRoute)
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = {
+            if (backStack.size > 1) {
+                backStack.removeAt(backStack.lastIndex)
+            }
+        },
+        entryProvider = { route ->
+            when (route) {
+                BreedListRoute -> NavEntry(route) {
+                    DogBreedsScreen(
+                        onBreedClick = { breed ->
+                            backStack.add(BreedDetailRoute(breed))
+                        }
+                    )
+                }
+
+                is BreedDetailRoute -> NavEntry(route) {
+                    BreedDetailScreen(
+                        breed = route.breed,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            }
+                        }
+                    )
+                }
+
+                else -> error("Неизвестный экран")
+            }
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DogBreedsScreen(
+    onBreedClick: (DogBreedDto) -> Unit,
     viewModel: DogBreedsViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -104,14 +155,8 @@ private fun DogBreedsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = "Не удалось загрузить породы",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                text = uiState.error.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Text("Не удалось загрузить породы")
+                            Text(uiState.error.orEmpty())
                             Button(onClick = viewModel::loadBreeds) {
                                 Text("Повторить")
                             }
@@ -120,7 +165,7 @@ private fun DogBreedsScreen(
 
                     filteredBreeds.isEmpty() -> {
                         Text(
-                            text = if (searchQuery.isBlank()) {
+                            if (searchQuery.isBlank()) {
                                 "Список пород пуст"
                             } else {
                                 "Породы не найдены"
@@ -138,7 +183,10 @@ private fun DogBreedsScreen(
                                 items = filteredBreeds,
                                 key = { breed -> breed.id }
                             ) { breed ->
-                                BreedCard(breed)
+                                BreedCard(
+                                    breed = breed,
+                                    onClick = { onBreedClick(breed) }
+                                )
                             }
                         }
                     }
@@ -149,8 +197,12 @@ private fun DogBreedsScreen(
 }
 
 @Composable
-private fun BreedCard(breed: DogBreedDto) {
+private fun BreedCard(
+    breed: DogBreedDto,
+    onClick: () -> Unit
+) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -179,16 +231,70 @@ private fun BreedCard(breed: DogBreedDto) {
                     text = russianDescriptionFor(breed.name),
                     style = MaterialTheme.typography.bodyMedium
                 )
+            }
+        }
+    }
+}
 
-                breed.temperament?.let {
-                    Text("Темперамент: $it")
-                }
-                breed.lifeSpan?.let {
-                    Text("Продолжительность жизни: $it")
-                }
-                breed.origin?.takeIf { it.isNotBlank() }?.let {
-                    Text("Происхождение: $it")
-                }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BreedDetailScreen(
+    breed: DogBreedDto,
+    onBack: () -> Unit
+) {
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Text("Назад")
+                    }
+                },
+                title = { Text(breed.name) }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val imageUrl = breed.image?.url
+
+            if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = "Фотография породы ${breed.name}",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp),
+                    contentScale = ContentScale.Crop
+                )
+            }
+
+            Text(
+                text = breed.name,
+                style = MaterialTheme.typography.headlineSmall
+            )
+            Text(
+                text = russianDescriptionFor(breed.name),
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            breed.temperament?.let {
+                Text("Темперамент: $it")
+            }
+            breed.lifeSpan?.let {
+                Text("Продолжительность жизни: $it")
+            }
+            breed.origin?.takeIf { it.isNotBlank() }?.let {
+                Text("Происхождение: $it")
+            }
+            breed.bredFor?.takeIf { it.isNotBlank() }?.let {
+                Text("Для чего выведена порода: $it")
             }
         }
     }
