@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
@@ -246,13 +246,12 @@ private fun BreedCard(
             val imageUrl = breed.image?.url
 
             if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = imageUrl,
+                BreedImage(
+                    imageUrl = imageUrl,
                     contentDescription = "Фотография породы ${breed.name}",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp),
-                    contentScale = ContentScale.Crop
+                        .height(200.dp)
                 )
             }
 
@@ -336,11 +335,10 @@ private fun BreedDetailScreen(
                         .fillMaxWidth()
                         .height(260.dp)
                 ) { page ->
-                    AsyncImage(
-                        model = galleryImages[page].url,
+                    BreedImage(
+                        imageUrl = galleryImages[page].url,
                         contentDescription = "Фотография породы ${breed.name}",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
 
@@ -464,13 +462,12 @@ private fun FavoriteBreedCard(
     ) {
         Column {
             if (!breed.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = breed.imageUrl,
+                BreedImage(
+                    imageUrl = breed.imageUrl,
                     contentDescription = "Фотография породы ${breed.name}",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp),
-                    contentScale = ContentScale.Crop
+                        .height(200.dp)
                 )
             }
 
@@ -492,6 +489,36 @@ private fun FavoriteBreedCard(
             }
         }
     }
+}
+
+@Composable
+private fun BreedImage(
+    imageUrl: String?,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    SubcomposeAsyncImage(
+        model = imageUrl,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+        loading = {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        },
+        error = {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Не удалось загрузить фото")
+            }
+        }
+    )
 }
 
 private fun russianDescriptionFor(name: String): String {
