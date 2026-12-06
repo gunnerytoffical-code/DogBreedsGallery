@@ -30,25 +30,40 @@ import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
 
 private data class DogBreed(
     val name: String,
-    val description: String
+    val description: String,
+    val temperament: String,
+    val lifeSpan: String,
+    val origin: String
 )
 
 private val sampleBreeds = listOf(
     DogBreed(
         name = "Golden Retriever",
-        description = "Дружелюбная, умная и активная собака."
+        description = "Дружелюбная, умная и активная собака.",
+        temperament = "Дружелюбный, умный, преданный",
+        lifeSpan = "10–12 лет",
+        origin = "Шотландия"
     ),
     DogBreed(
         name = "German Shepherd",
-        description = "Преданная, внимательная и легко обучаемая собака."
+        description = "Преданная, внимательная и легко обучаемая собака.",
+        temperament = "Уверенный, смелый, умный",
+        lifeSpan = "9–13 лет",
+        origin = "Германия"
     ),
     DogBreed(
         name = "Pembroke Welsh Corgi",
-        description = "Энергичная и общительная собака с короткими лапами."
+        description = "Энергичная и общительная собака с короткими лапами.",
+        temperament = "Общительный, активный, дружелюбный",
+        lifeSpan = "12–15 лет",
+        origin = "Уэльс"
     ),
     DogBreed(
         name = "Shiba Inu",
-        description = "Независимая, уверенная и очень чистоплотная собака."
+        description = "Независимая, уверенная и очень чистоплотная собака.",
+        temperament = "Независимый, уверенный, внимательный",
+        lifeSpan = "13–16 лет",
+        origin = "Япония"
     )
 )
 
@@ -103,33 +118,53 @@ private fun DogBreedsScreen() {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(filteredBreeds) { breed ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = breed.name,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = breed.description,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
+                    BreedCard(breed = breed)
                 }
 
                 if (filteredBreeds.isEmpty()) {
                     item {
-                        Text("Породы не найдены")
+                        Text(
+                            text = "Породы не найдены",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BreedCard(breed: DogBreed) {
+    Card(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = breed.name,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = breed.description,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = "Темперамент: ${breed.temperament}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = "Продолжительность жизни: ${breed.lifeSpan}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = "Происхождение: ${breed.origin}",
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }
