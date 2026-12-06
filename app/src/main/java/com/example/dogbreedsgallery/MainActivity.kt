@@ -68,6 +68,7 @@ private fun DogBreedsApp() {
     val backStack: SnapshotStateList<Any> = remember {
         mutableStateListOf(BreedListRoute)
     }
+    val viewModel: DogBreedsViewModel = viewModel()
 
     NavDisplay(
         backStack = backStack,
@@ -80,6 +81,7 @@ private fun DogBreedsApp() {
             when (route) {
                 BreedListRoute -> NavEntry(route) {
                     DogBreedsScreen(
+                        viewModel = viewModel,
                         onBreedClick = { breed ->
                             backStack.add(BreedDetailRoute(breed))
                         }
@@ -89,6 +91,7 @@ private fun DogBreedsApp() {
                 is BreedDetailRoute -> NavEntry(route) {
                     BreedDetailScreen(
                         breed = route.breed,
+                        viewModel = viewModel,
                         onBack = {
                             if (backStack.size > 1) {
                                 backStack.removeAt(backStack.lastIndex)
@@ -106,8 +109,8 @@ private fun DogBreedsApp() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DogBreedsScreen(
-    onBreedClick: (DogBreedDto) -> Unit,
-    viewModel: DogBreedsViewModel = viewModel()
+    viewModel: DogBreedsViewModel,
+    onBreedClick: (DogBreedDto) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -185,7 +188,14 @@ private fun DogBreedsScreen(
                             ) { breed ->
                                 BreedCard(
                                     breed = breed,
-                                    onClick = { onBreedClick(breed) }
+                                    isFavorite = breed.id in uiState.favoriteIds,
+                                    onClick = { onBreedClick(breed) },
+                                    onFavoriteClick = {
+                                        viewModel.toggleFavorite(
+                                            breed = breed,
+                                            description = russianDescriptionFor(breed.name)
+                                        )
+                                    }
                                 )
                             }
                         }
@@ -199,7 +209,9 @@ private fun DogBreedsScreen(
 @Composable
 private fun BreedCard(
     breed: DogBreedDto,
-    onClick: () -> Unit
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onFavoriteClick: () -> Unit
 ) {
     Card(
         onClick = onClick,
@@ -231,6 +243,15 @@ private fun BreedCard(
                     text = russianDescriptionFor(breed.name),
                     style = MaterialTheme.typography.bodyMedium
                 )
+                TextButton(onClick = onFavoriteClick) {
+                    Text(
+                        if (isFavorite) {
+                            "♥ Убрать из избранного"
+                        } else {
+                            "♡ В избранное"
+                        }
+                    )
+                }
             }
         }
     }
@@ -240,8 +261,12 @@ private fun BreedCard(
 @Composable
 private fun BreedDetailScreen(
     breed: DogBreedDto,
+    viewModel: DogBreedsViewModel,
     onBack: () -> Unit
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+    val isFavorite = breed.id in uiState.favoriteIds
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -295,6 +320,24 @@ private fun BreedDetailScreen(
             }
             breed.bredFor?.takeIf { it.isNotBlank() }?.let {
                 Text("Для чего выведена порода: $it")
+            }
+
+            Button(
+                onClick = {
+                    viewModel.toggleFavorite(
+                        breed = breed,
+                        description = russianDescriptionFor(breed.name)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (isFavorite) {
+                        "♥ Убрать из избранного"
+                    } else {
+                        "♡ Добавить в избранное"
+                    }
+                )
             }
         }
     }
