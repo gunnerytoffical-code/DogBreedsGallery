@@ -48,6 +48,9 @@ import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
 import com.example.dogbreedsgallery.viewmodel.DogBreedsViewModel
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
 
 private object BreedListRoute
 private object FavoritesRoute
@@ -296,6 +299,23 @@ private fun BreedDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val isFavorite = breed.id in uiState.favoriteIds
 
+    LaunchedEffect(breed.id) {
+        viewModel.loadBreedImages(breed.id)
+    }
+
+    val galleryImages = if (
+        uiState.galleryBreedId == breed.id &&
+        uiState.galleryImages.isNotEmpty()
+    ) {
+        uiState.galleryImages
+    } else {
+        listOfNotNull(breed.image)
+    }.filter { !it.url.isNullOrBlank() }
+
+    val pagerState = rememberPagerState(
+        pageCount = { galleryImages.size }
+    )
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -316,16 +336,32 @@ private fun BreedDetailScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val imageUrl = breed.image?.url
-
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = "Фотография породы ${breed.name}",
+            if (galleryImages.isNotEmpty()) {
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp),
-                    contentScale = ContentScale.Crop
+                        .height(260.dp)
+                ) { page ->
+                    AsyncImage(
+                        model = galleryImages[page].url,
+                        contentDescription = "Фотография породы ${breed.name}",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+
+                if (galleryImages.size > 1) {
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${galleryImages.size}",
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                }
+            }
+
+            if (uiState.isGalleryLoading && galleryImages.size <= 1) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
             }
 
