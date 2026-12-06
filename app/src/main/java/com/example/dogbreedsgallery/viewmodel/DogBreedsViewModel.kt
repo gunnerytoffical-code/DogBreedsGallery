@@ -12,9 +12,15 @@ import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.data.local.FavoriteBreedRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+sealed interface DogBreedsUiEvent {
+    data class ShowMessage(val message: String) : DogBreedsUiEvent
+}
 
 data class DogBreedsUiState(
     val breeds: List<DogBreedDto> = emptyList(),
@@ -47,6 +53,11 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
         DogBreedsUiState(isLoading = true)
     )
     val uiState = _uiState.asStateFlow()
+
+    private val _events = MutableSharedFlow<DogBreedsUiEvent>(
+        extraBufferCapacity = 1
+    )
+    val events = _events.asSharedFlow()
 
     private var galleryRequest: Job? = null
 
@@ -117,6 +128,7 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (_: Exception) {
+                    // Показываем данные API, даже если локальный кэш не обновился.
                 }
 
                 val query = _uiState.value.searchQuery
@@ -129,13 +141,22 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                val message = exception.message
+                    ?: "Не удалось загрузить список пород"
+
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = if (cachedBreeds.isEmpty()) {
-                        exception.message ?: "Не удалось загрузить список пород"
-                    } else {
-                        null
-                    }
+                    error = if (cachedBreeds.isEmpty()) message else null
+                )
+
+                _events.emit(
+                    DogBreedsUiEvent.ShowMessage(
+                        if (cachedBreeds.isEmpty()) {
+                            message
+                        } else {
+                            "Нет соединения. Показаны сохранённые породы."
+                        }
+                    )
                 )
             }
         }
@@ -169,6 +190,11 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
                         isGalleryLoading = false,
                         galleryError = exception.message
                             ?: "Не удалось загрузить фотографии"
+                    )
+                    _events.emit(
+                        DogBreedsUiEvent.ShowMessage(
+                            "Не удалось загрузить дополнительные фотографии."
+                        )
                     )
                 }
             }

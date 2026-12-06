@@ -48,6 +48,9 @@ import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
 import com.example.dogbreedsgallery.viewmodel.DogBreedsViewModel
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import com.example.dogbreedsgallery.viewmodel.DogBreedsUiEvent
 
 private object BreedListRoute
 private object FavoritesRoute
@@ -72,6 +75,21 @@ private fun DogBreedsApp() {
         mutableStateListOf(BreedListRoute)
     }
     val viewModel: DogBreedsViewModel = viewModel()
+    val context = LocalContext.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is DogBreedsUiEvent.ShowMessage -> {
+                    Toast.makeText(
+                        context,
+                        event.message,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
 
     NavDisplay(
         backStack = backStack,
