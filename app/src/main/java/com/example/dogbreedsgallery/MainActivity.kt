@@ -44,10 +44,12 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import coil.compose.AsyncImage
 import com.example.dogbreedsgallery.data.DogBreedDto
+import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
 import com.example.dogbreedsgallery.viewmodel.DogBreedsViewModel
 
 private object BreedListRoute
+private object FavoritesRoute
 private data class BreedDetailRoute(val breed: DogBreedDto)
 
 class MainActivity : ComponentActivity() {
@@ -84,6 +86,20 @@ private fun DogBreedsApp() {
                         viewModel = viewModel,
                         onBreedClick = { breed ->
                             backStack.add(BreedDetailRoute(breed))
+                        },
+                        onFavoritesClick = {
+                            backStack.add(FavoritesRoute)
+                        }
+                    )
+                }
+
+                FavoritesRoute -> NavEntry(route) {
+                    FavoritesScreen(
+                        viewModel = viewModel,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            }
                         }
                     )
                 }
@@ -110,7 +126,8 @@ private fun DogBreedsApp() {
 @Composable
 private fun DogBreedsScreen(
     viewModel: DogBreedsViewModel,
-    onBreedClick: (DogBreedDto) -> Unit
+    onBreedClick: (DogBreedDto) -> Unit,
+    onFavoritesClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -123,7 +140,12 @@ private fun DogBreedsScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Породы собак") }
+                title = { Text("Породы собак") },
+                actions = {
+                    TextButton(onClick = onFavoritesClick) {
+                        Text("Избранное (${uiState.favorites.size})")
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -338,6 +360,99 @@ private fun BreedDetailScreen(
                         "♡ Добавить в избранное"
                     }
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FavoritesScreen(
+    viewModel: DogBreedsViewModel,
+    onBack: () -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Text("Назад")
+                    }
+                },
+                title = { Text("Избранное") }
+            )
+        }
+    ) { innerPadding ->
+        if (uiState.favorites.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("В избранном пока нет пород")
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(
+                    items = uiState.favorites,
+                    key = { favorite -> favorite.id }
+                ) { favorite ->
+                    FavoriteBreedCard(
+                        breed = favorite,
+                        onRemove = { viewModel.removeFavorite(favorite.id) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteBreedCard(
+    breed: FavoriteBreedEntity,
+    onRemove: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            if (!breed.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = breed.imageUrl,
+                    contentDescription = "Фотография породы ${breed.name}",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
+                    contentScale = ContentScale.Crop
+                )
+            }
+
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = breed.name,
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = breed.description,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                TextButton(onClick = onRemove) {
+                    Text("Убрать из избранного")
+                }
             }
         }
     }
