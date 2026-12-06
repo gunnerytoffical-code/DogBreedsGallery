@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.dogbreedsgallery.ui.theme.DogBreedsGalleryTheme
+
+private data class DogBreed(
+    val name: String,
+    val description: String
+)
+
+private val sampleBreeds = listOf(
+    DogBreed(
+        name = "Golden Retriever",
+        description = "Дружелюбная, умная и активная собака."
+    ),
+    DogBreed(
+        name = "German Shepherd",
+        description = "Преданная, внимательная и легко обучаемая собака."
+    ),
+    DogBreed(
+        name = "Pembroke Welsh Corgi",
+        description = "Энергичная и общительная собака с короткими лапами."
+    ),
+    DogBreed(
+        name = "Shiba Inu",
+        description = "Независимая, уверенная и очень чистоплотная собака."
+    )
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,6 +68,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DogBreedsScreen() {
     var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    val filteredBreeds = sampleBreeds.filter { breed ->
+        breed.name.contains(searchQuery, ignoreCase = true)
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -63,23 +92,36 @@ private fun DogBreedsScreen() {
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Поиск по названию") },
+                label = { Text("Поиск по породе") },
                 singleLine = true
             )
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    Text(
-                        text = if (searchQuery.isBlank()) {
-                            "Здесь появится список пород"
-                        } else {
-                            "По запросу «$searchQuery» пока ничего не найдено"
-                        },
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                items(filteredBreeds) { breed ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = breed.name,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = breed.description,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+
+                if (filteredBreeds.isEmpty()) {
+                    item {
+                        Text("Породы не найдены")
+                    }
                 }
             }
         }
