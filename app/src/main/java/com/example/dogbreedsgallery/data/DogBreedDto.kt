@@ -15,5 +15,8 @@ data class DogBreedDto(
 )
 
 data class DogImageDto(
-    val url: String?
+    val id: String? = null,
+    val url: String? = null,
+    val width: Int? = null,
+    val height: Int? = null
 )
