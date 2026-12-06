@@ -26,15 +26,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -199,26 +200,32 @@ private fun DogBreedsScreen(
                     }
 
                     else -> {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        PullToRefreshBox(
+                            isRefreshing = uiState.isLoading,
+                            onRefresh = viewModel::loadBreeds,
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            items(
-                                items = filteredBreeds,
-                                key = { breed -> breed.id }
-                            ) { breed ->
-                                BreedCard(
-                                    breed = breed,
-                                    isFavorite = breed.id in uiState.favoriteIds,
-                                    onClick = { onBreedClick(breed) },
-                                    onFavoriteClick = {
-                                        viewModel.toggleFavorite(
-                                            breed = breed,
-                                            description = russianDescriptionFor(breed.name)
-                                        )
-                                    }
-                                )
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(
+                                    items = filteredBreeds,
+                                    key = { breed -> breed.id }
+                                ) { breed ->
+                                    BreedCard(
+                                        breed = breed,
+                                        isFavorite = breed.id in uiState.favoriteIds,
+                                        onClick = { onBreedClick(breed) },
+                                        onFavoriteClick = {
+                                            viewModel.toggleFavorite(
+                                                breed = breed,
+                                                description = russianDescriptionFor(breed.name)
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
