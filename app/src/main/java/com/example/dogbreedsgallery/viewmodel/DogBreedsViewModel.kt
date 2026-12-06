@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.DogBreedRepository
+import com.example.dogbreedsgallery.data.local.BreedCacheRepository
 import com.example.dogbreedsgallery.data.local.DogBreedsDatabase
 import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.data.local.FavoriteBreedRepository
@@ -23,12 +24,16 @@ data class DogBreedsUiState(
 
 class DogBreedsViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val database = DogBreedsDatabase.getDatabase(application)
+
     private val apiRepository = DogBreedRepository()
 
     private val favoriteRepository = FavoriteBreedRepository(
-        DogBreedsDatabase
-            .getDatabase(application)
-            .favoriteBreedDao()
+        database.favoriteBreedDao()
+    )
+
+    private val cacheRepository = BreedCacheRepository(
+        database.cachedBreedDao()
     )
 
     private val _uiState = MutableStateFlow(
@@ -59,10 +64,33 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
                 error = null
             )
 
-            try {
-                val breeds = apiRepository.getBreeds()
+            val cachedBreeds = try {
+                cacheRepository.getCachedBreeds()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                emptyList()
+            }
+
+            if (cachedBreeds.isNotEmpty()) {
                 _uiState.value = _uiState.value.copy(
-                    breeds = breeds,
+                    breeds = cachedBreeds
+                )
+            }
+
+            try {
+                val freshBreeds = apiRepository.getBreeds()
+
+                try {
+                    cacheRepository.saveBreeds(freshBreeds)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    // Показываем данные API, даже если локальный кэш не обновился.
+                }
+
+                _uiState.value = _uiState.value.copy(
+                    breeds = freshBreeds,
                     isLoading = false,
                     error = null
                 )
@@ -71,7 +99,11 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = exception.message ?: "Не удалось загрузить список пород"
+                    error = if (cachedBreeds.isEmpty()) {
+                        exception.message ?: "Не удалось загрузить список пород"
+                    } else {
+                        null
+                    }
                 )
             }
         }
