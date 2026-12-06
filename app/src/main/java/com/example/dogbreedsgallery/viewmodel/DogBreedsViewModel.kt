@@ -1,9 +1,12 @@
 package com.example.dogbreedsgallery.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.DogBreedRepository
+import com.example.dogbreedsgallery.data.local.DogBreedsDatabase
+import com.example.dogbreedsgallery.data.local.FavoriteBreedRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,13 +14,20 @@ import kotlinx.coroutines.launch
 
 data class DogBreedsUiState(
     val breeds: List<DogBreedDto> = emptyList(),
+    val favoriteIds: Set<Int> = emptySet(),
     val isLoading: Boolean = false,
     val error: String? = null
 )
 
-class DogBreedsViewModel(
-    private val repository: DogBreedRepository = DogBreedRepository()
-) : ViewModel() {
+class DogBreedsViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val apiRepository = DogBreedRepository()
+
+    private val favoriteRepository = FavoriteBreedRepository(
+        DogBreedsDatabase
+            .getDatabase(application)
+            .favoriteBreedDao()
+    )
 
     private val _uiState = MutableStateFlow(
         DogBreedsUiState(isLoading = true)
@@ -25,7 +35,18 @@ class DogBreedsViewModel(
     val uiState = _uiState.asStateFlow()
 
     init {
+        observeFavorites()
         loadBreeds()
+    }
+
+    private fun observeFavorites() {
+        viewModelScope.launch {
+            favoriteRepository.getFavorites().collect { favorites ->
+                _uiState.value = _uiState.value.copy(
+                    favoriteIds = favorites.map { it.id }.toSet()
+                )
+            }
+        }
     }
 
     fun loadBreeds() {
@@ -36,18 +57,32 @@ class DogBreedsViewModel(
             )
 
             try {
-                val breeds = repository.getBreeds()
-                _uiState.value = DogBreedsUiState(
+                val breeds = apiRepository.getBreeds()
+                _uiState.value = _uiState.value.copy(
                     breeds = breeds,
-                    isLoading = false
+                    isLoading = false,
+                    error = null
                 )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = DogBreedsUiState(
+                _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = exception.message ?: "Не удалось загрузить список пород"
                 )
+            }
+        }
+    }
+
+    fun toggleFavorite(
+        breed: DogBreedDto,
+        description: String
+    ) {
+        viewModelScope.launch {
+            if (favoriteRepository.isFavorite(breed.id)) {
+                favoriteRepository.removeFavorite(breed.id)
+            } else {
+                favoriteRepository.addFavorite(breed, description)
             }
         }
     }
