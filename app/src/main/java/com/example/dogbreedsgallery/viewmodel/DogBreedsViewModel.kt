@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.dogbreedsgallery.data.DogBreedDto
 import com.example.dogbreedsgallery.data.DogBreedRepository
 import com.example.dogbreedsgallery.data.local.DogBreedsDatabase
+import com.example.dogbreedsgallery.data.local.FavoriteBreedEntity
 import com.example.dogbreedsgallery.data.local.FavoriteBreedRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 
 data class DogBreedsUiState(
     val breeds: List<DogBreedDto> = emptyList(),
+    val favorites: List<FavoriteBreedEntity> = emptyList(),
     val favoriteIds: Set<Int> = emptySet(),
     val isLoading: Boolean = false,
     val error: String? = null
@@ -43,6 +45,7 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             favoriteRepository.getFavorites().collect { favorites ->
                 _uiState.value = _uiState.value.copy(
+                    favorites = favorites,
                     favoriteIds = favorites.map { it.id }.toSet()
                 )
             }
@@ -84,6 +87,12 @@ class DogBreedsViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 favoriteRepository.addFavorite(breed, description)
             }
+        }
+    }
+
+    fun removeFavorite(breedId: Int) {
+        viewModelScope.launch {
+            favoriteRepository.removeFavorite(breedId)
         }
     }
 }
